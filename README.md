@@ -37,7 +37,7 @@ On real Andes-virus (ANDV) outbreak data, the locked prior ranks the true infect
 | Gamma | 0.237 | 0.103 | 0.172 |
 | KDE / Lognormal | 0.236 | 0.103 | 0.172 |
 
-The improvement is significant under permutation (*p* ≤ 0.0002) and robust to leave-one-out perturbation. It is also **regime-specific by design**: the advantage concentrates in the 16–40 day serial-gap window that fixed parametric priors systematically underweight. In short-gap settings (household COVID-19, ~3–5 days) a fitted Gaussian is competitive, and TemPrior does not claim otherwise.
+Two things belong beside those numbers. First, 27 of the 29 ranking tasks come from a single outbreak, so they are not 29 independent replicates, and the comparison is reported descriptively rather than as a significance test. Second, two information-matched comparators, a two-class density ratio and a fixed 20-day location rule, match or slightly exceed the learned prior overall. The learned prior's clear advantage is confined to the 16–40 day serial-gap regime. Section 4 of the paper gives both. In short-gap settings (household COVID-19, ~3–5 days) a fitted Gaussian is competitive, and TemPrior does not claim otherwise.
 
 ## Install
 
@@ -108,7 +108,7 @@ Edges are optional: `temprior rank` will otherwise score every case against all 
 
 ## How it works
 
-Each ordered pair of cases becomes a candidate transmission with a signed onset gap. A logistic model over gap features scores each candidate; trained by leave-one-disease-out across a multi-disease benchmark, its shape is nearly invariant to which disease is held out (mean cross-fold correlation 0.99), which is why it transfers. The prior is then frozen — `fit()` raises on a locked prior — so evaluation on a new outbreak is genuinely zero-shot, never refit to the target. Uncertainty is handled separately: documented links are graded strict → plausible, and the top-*k* source shortlist is recomputed under each grade to measure how many priority decisions actually change.
+Each ordered pair of cases becomes a candidate transmission with a signed onset gap. A logistic model over gap features scores each candidate; it is fitted once on the full multi-disease source training split. In leave-one-disease-out evaluation, its shape is nearly invariant to which disease is held out (mean cross-fold correlation 0.99), which is why it transfers. The prior is then frozen — `fit()` raises on a locked prior — so evaluation on a new outbreak is genuinely zero-shot, never refit to the target. Uncertainty is handled separately: documented links are graded strict → plausible, and the top-*k* source shortlist is recomputed under each grade to measure how many priority decisions actually change.
 
 | Module | Paper element |
 | :-- | :-- |
@@ -118,9 +118,17 @@ Each ordered pair of cases becomes a candidate transmission with a signed onset 
 | `baselines.py` | Fair source-trained Gaussian / KDE / Gamma / Lognormal |
 | `uncertainty.py` | Label grading, edge expansion, top-*k* decision instability |
 
+## What is here, and what is not
+
+This package is a reference implementation of the method. It is not the locked model artifact that produced the numbers in the paper, and its bundled `default_prior()` approximates the shape of the published prior rather than the artifact itself.
+
+The analysis workflow, the benchmark files and the locked artifact are not public yet. They are available from the author on reasonable request, and a tagged archive is planned on journal publication.
+
+Leave-one-disease-out was used in the paper to evaluate cross-disease generalization. It was not used to train the prior shipped here: the locked prior was fitted once on the full source training split.
+
 ## Using your own locked prior
 
-The bundled `default_prior()` reproduces the published prior's *shape*; the exact study weights reproduce the numbers above. To train and lock your own:
+The bundled `default_prior()` approximates the published prior's *shape*; it is not the locked artifact behind the numbers above. To train and lock your own:
 
 ```python
 prior = tp.TemporalPrior().fit(source_gaps, labels)
