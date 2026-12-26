@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 
 import temprior as tp
+from temprior import cli
 from temprior.features import FeatureSpec, transform
 
 
@@ -80,3 +81,52 @@ def test_uncertainty_bounds():
     assert 0.0 <= inst.jaccard <= 1.0
     assert 0.0 <= inst.decision_regret <= 1.0
     assert "c" in exp.newly_active_sources
+
+
+def _write_outbreak(folder, name, seed):
+    ll, ed = tp.make_example_outbreak(seed=seed)
+    ll.to_csv(folder / f"{name}_cases.csv", index=False)
+    ed.to_csv(folder / f"{name}_edges.csv", index=False)
+    return str(folder / f"{name}_cases.csv"), str(folder / f"{name}_edges.csv")
+
+
+def test_cli_never_fits_baselines_on_the_target(tmp_path, capsys, monkeypatch):
+    target = _write_outbreak(tmp_path, "target", 7)
+    source = _write_outbreak(tmp_path, "source", 1)
+    seen = {}
+
+    def spy(parent, nonparent=None):
+        seen["parent"] = list(parent)
+        return tp.fit_baselines(parent, nonparent)
+
+    monkeypatch.setattr(cli, "fit_baselines", spy)
+    cli.main(["evaluate", "--linelist", target[0], "--edges", target[1]])
+    assert not seen
+    assert "Gaussian " not in capsys.readouterr().out
+
+    cli.main(["evaluate", "--linelist", target[0], "--edges", target[1],
+              "--source-linelist", source[0], "--source-edges", source[1]])
+    bench = tp.build_benchmark(*tp.make_example_outbreak(seed=1))
+    expected = [g for t in bench for g, c in zip(t.gaps, t.candidates) if c == t.true_parent]
+    assert np.allclose(seen["parent"], expected)
+    assert "DensityRatio" in capsys.readouterr().out
+
+
+def test_cli_requires_both_source_files(tmp_path):
+    target = _write_outbreak(tmp_path, "target", 7)
+    with pytest.raises(SystemExit):
+        cli.main(["evaluate", "--linelist", target[0], "--edges", target[1], "--source-linelist", target[0]])
+
+
+def test_ties_use_expected_reciprocal_rank():
+    task = tp.RankTask(target="t", candidates=["a", "b", "c"], gaps=[20.0, 20.0, 50.0], true_parent="b")
+    r = tp.evaluate(tp.FixedLocationBaseline(20), [task])
+    assert r.mrr == pytest.approx((1 + 1 / 2) / 2)  # tied across positions 1 and 2
+    assert r.top1 == pytest.approx(0.5)
+    assert r.mean_rank == pytest.approx(1.5)
+
+
+def test_density_ratio_matches_closed_form():
+    d = tp.DensityRatioBaseline().fit([18, 20, 22], [-10, 0, 10])
+    # N(20, 2) against N(0, 10), evaluated at 20
+    assert d.score([20])[0] == pytest.approx(np.log(10 / 2) + 20**2 / (2 * 10**2))

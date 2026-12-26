@@ -2,9 +2,9 @@
 
 Given any scorer exposing ``score(gaps) -> array`` and a benchmark of
 :class:`~temprior.benchmark.RankTask`, compute MRR, Top-k accuracy,
-NDCG, and mean true-parent rank. Ties are broken by average rank so a scorer
-that returns constant scores gets the expected chance value rather than a lucky
-best-case.
+NDCG, and mean true-parent rank. Ties are handled by exact expectation: every
+metric is averaged over the positions the true parent could take if ties were
+broken at random. This is the expected reciprocal rank, E[1/R], in the paper.
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ class EvalResult:
     ndcg: float
     mean_rank: float
     n_tasks: int
-    ranks: list  # per-task rank of the true parent (1-indexed)
+    ranks: list  # per-task expected rank of the true parent (1-indexed)
 
     def as_dict(self) -> dict:
         return {
@@ -38,32 +38,34 @@ class EvalResult:
         }
 
 
-def _true_rank(scores: np.ndarray, true_idx: int) -> float:
-    """Average-rank of the true parent (1-indexed), tie-aware."""
+def _possible_ranks(scores: np.ndarray, true_idx: int) -> np.ndarray:
+    """Every rank (1-indexed) the true parent can take when ties are broken at random."""
     s_true = scores[true_idx]
     greater = int(np.sum(scores > s_true))
     equal = int(np.sum(scores == s_true))  # includes the true one
-    return greater + (equal + 1) / 2.0
+    return np.arange(greater + 1, greater + equal + 1, dtype=float)
 
 
 def evaluate(scorer, benchmark: list[RankTask]) -> EvalResult:
-    ranks: list[float] = []
+    possible: list[np.ndarray] = []
     for task in benchmark:
         gaps = np.asarray(task.gaps, float)
         scores = np.asarray(scorer.score(gaps), float)
         true_idx = task.candidates.index(task.true_parent)
-        ranks.append(_true_rank(scores, true_idx))
-    r = np.asarray(ranks, float)
-    n = len(r)
+        possible.append(_possible_ranks(scores, true_idx))
+
+    def expected(metric) -> float:
+        return float(np.mean([np.mean(metric(r)) for r in possible]))
+
     return EvalResult(
-        mrr=float(np.mean(1.0 / r)),
-        top1=float(np.mean(r <= 1)),
-        top3=float(np.mean(r <= 3)),
-        top5=float(np.mean(r <= 5)),
-        ndcg=float(np.mean(1.0 / np.log2(r + 1.0))),
-        mean_rank=float(np.mean(r)),
-        n_tasks=n,
-        ranks=ranks,
+        mrr=expected(lambda r: 1.0 / r),
+        top1=expected(lambda r: r <= 1),
+        top3=expected(lambda r: r <= 3),
+        top5=expected(lambda r: r <= 5),
+        ndcg=expected(lambda r: 1.0 / np.log2(r + 1.0)),
+        mean_rank=expected(lambda r: r),
+        n_tasks=len(possible),
+        ranks=[float(np.mean(r)) for r in possible],
     )
 
 

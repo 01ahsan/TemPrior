@@ -3,7 +3,8 @@
 Subcommands
 -----------
 rank      Rank candidate infectors for each case in a line list.
-evaluate  Score the prior and all baselines on a benchmark built from the data.
+evaluate  Score the prior on a benchmark built from the data, against baselines
+          fitted on separate source outbreaks.
 uncertainty  Summarize label categories and top-k decision instability.
 """
 from __future__ import annotations
@@ -13,7 +14,7 @@ import sys
 
 import pandas as pd
 
-from .baselines import fit_baselines
+from .baselines import FixedLocationBaseline, fit_baselines
 from .benchmark import build_benchmark
 from .data import default_prior
 from .evaluate import evaluate, rank_candidates
@@ -68,13 +69,27 @@ def _cmd_evaluate(args) -> None:
     edges = pd.read_csv(args.edges)
     bench = build_benchmark(linelist, edges, w_min=args.w_min, w_max=args.w_max)
     prior = _load_prior(args.prior)
-    src_gaps = [g for t in bench for g, c in zip(t.gaps, t.candidates) if c == t.true_parent]
-    scorers = {"LearnedPrior": prior, **fit_baselines(src_gaps)}
+    if not bench:
+        raise SystemExit("No rankable tasks: need documented parents inside the window and at least two candidates.")
+    scorers = {"LearnedPrior": prior, FixedLocationBaseline.name: FixedLocationBaseline()}
+    if args.source_linelist:
+        # Baselines are fitted on source outbreaks only. Fitting them on the
+        # links being scored would hand them the answers.
+        source = build_benchmark(
+            pd.read_csv(args.source_linelist), pd.read_csv(args.source_edges), w_min=args.w_min, w_max=args.w_max
+        )
+        pairs = [(g, c == t.true_parent) for t in source for g, c in zip(t.gaps, t.candidates)]
+        parent = [g for g, is_parent in pairs if is_parent]
+        if len(parent) < 2:
+            raise SystemExit("The source files give fewer than two rankable links; cannot fit baselines.")
+        scorers.update(fit_baselines(parent, [g for g, is_parent in pairs if not is_parent]))
     print(f"Benchmark: {len(bench)} tasks\n")
     print(f"{'method':<16}{'MRR':>8}{'Top-1':>8}{'Top-3':>8}{'Top-5':>8}{'NDCG':>8}{'MeanRank':>10}")
     for name, sc in scorers.items():
         r = evaluate(sc, bench).as_dict()
         print(f"{name:<16}{r['MRR']:>8}{r['Top-1']:>8}{r['Top-3']:>8}{r['Top-5']:>8}{r['NDCG']:>8}{r['MeanRank']:>10}")
+    if not args.source_linelist:
+        print("\nFitted baselines were skipped: pass --source-linelist and --source-edges from a different outbreak.")
 
 
 def _cmd_uncertainty(args) -> None:
@@ -96,7 +111,10 @@ def _cmd_uncertainty(args) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="temprior", description=__doc__)
+    p = argparse.ArgumentParser(
+        prog="temprior",
+        description="Rank candidate infectors from onset timing.",
+    )
     sub = p.add_subparsers(dest="cmd", required=True)
 
     common = argparse.ArgumentParser(add_help=False)
@@ -113,6 +131,8 @@ def build_parser() -> argparse.ArgumentParser:
     e = sub.add_parser("evaluate", parents=[common], help="Evaluate prior vs baselines")
     e.add_argument("--linelist", required=True)
     e.add_argument("--edges", required=True)
+    e.add_argument("--source-linelist", default=None, help="Line list of a different outbreak, used to fit baselines")
+    e.add_argument("--source-edges", default=None, help="Documented links of that outbreak")
     e.set_defaults(func=_cmd_evaluate)
 
     u = sub.add_parser("uncertainty", help="Label categories + decision instability")
@@ -123,7 +143,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.cmd == "evaluate" and bool(args.source_linelist) != bool(args.source_edges):
+        parser.error("--source-linelist and --source-edges must be given together")
     args.func(args)
     return 0
 

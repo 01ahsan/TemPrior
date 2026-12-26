@@ -2,10 +2,10 @@
 
 The bundled ``default_prior.json`` is an APPROXIMATION calibrated to reproduce
 the published prior *shape* (peak near ~20.5 days, broad 80% support ~3-38 days).
-It is meant for demos and smoke tests. For exact reproduction of the paper's
-numbers, replace it with the locked coefficients from the study repository:
+It is not the locked model that produced the paper's numbers. A prior you have
+trained and saved yourself can be used in its place:
 
-    prior = TemporalPrior.load("path/to/your_locked_prior.json")
+    prior = TemporalPrior.load("path/to/your_prior.json")
 """
 from __future__ import annotations
 
@@ -37,8 +37,7 @@ def make_calibrated_prior(
     The logit is set analytically to ``-(dt - peak)^2 / (2 * spread^2)`` plus a
     negative-gap penalty, which a logistic model represents exactly through the
     ``dt`` and ``dt^2`` features. This is a documented *approximation* of the
-    published prior, not the locked weights; load the study's saved prior for
-    exact reproduction.
+    published prior, not the locked weights used in the study.
     """
     spec = FeatureSpec(include_window_indicators=False)  # names: dt, dt_sq, log_abs_dt, neg_gap
     var = spread ** 2

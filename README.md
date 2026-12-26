@@ -28,7 +28,7 @@ The method learns a temporal prior over serial intervals from many past outbreak
 
 ## Results
 
-On real Andes-virus (ANDV) outbreak data, the locked prior ranks the true infector first-or-near-first far more often than any serial-interval baseline fit to the same source data:
+On real Andes-virus (ANDV) outbreak data, the locked prior ranks the true infector first-or-near-first far more often than conventional serial-interval baselines fitted to the source outbreaks' true links:
 
 | Method | MRR | Top-1 | Top-3 |
 | :-- | :-- | :-- | :-- |
@@ -37,7 +37,7 @@ On real Andes-virus (ANDV) outbreak data, the locked prior ranks the true infect
 | Gamma | 0.237 | 0.103 | 0.172 |
 | KDE / Lognormal | 0.236 | 0.103 | 0.172 |
 
-Two things belong beside those numbers. First, 27 of the 29 ranking tasks come from a single outbreak, so they are not 29 independent replicates, and the comparison is reported descriptively rather than as a significance test. Second, two information-matched comparators, a two-class density ratio and a fixed 20-day location rule, match or slightly exceed the learned prior overall. The learned prior's clear advantage is confined to the 16–40 day serial-gap regime. Section 4 of the paper gives both. In short-gap settings (household COVID-19, ~3–5 days) a fitted Gaussian is competitive, and TemPrior does not claim otherwise.
+Two things belong beside those numbers. First, 27 of the 29 ranking tasks come from a single outbreak, so they are not 29 independent replicates, and the comparison is reported descriptively rather than as a significance test. Second, two information-matched comparators, a two-class density ratio and a fixed 20-day location rule, match or slightly exceed the learned prior overall. The learned prior's clear advantage over the conventional baselines is confined to the 16–40 day serial-gap regime. Section 4 of the paper gives both. In short-gap settings (household COVID-19, ~3–5 days) a fitted Gaussian is competitive, and TemPrior does not claim otherwise.
 
 ## Install
 
@@ -63,10 +63,19 @@ for task in benchmark[:3]:
     print(f"case {task.target}: most likely infector = case {infector} ({plausibility:.2f})")
 ```
 
-Score the prior against fair, source-trained baselines:
+Score the prior against baselines fitted on a *different* outbreak:
 
 ```python
-scores = {"TemPrior": prior, **tp.fit_baselines(source_gaps)}
+source = tp.build_benchmark(*tp.make_example_outbreak(seed=1))   # your source outbreaks
+pairs = [(g, c == t.true_parent) for t in source for g, c in zip(t.gaps, t.candidates)]
+parent_gaps = [g for g, is_parent in pairs if is_parent]
+nonparent_gaps = [g for g, is_parent in pairs if not is_parent]
+
+scores = {
+    "TemPrior": prior,
+    "Fixed 20-day": tp.FixedLocationBaseline(20),
+    **tp.fit_baselines(parent_gaps, nonparent_gaps),
+}
 for name, s in scores.items():
     print(name, tp.evaluate(s, benchmark).as_dict())
 ```
@@ -83,7 +92,8 @@ Or from the command line, on your own CSVs:
 
 ```bash
 temprior rank        --linelist cases.csv --edges edges.csv --out ranked.csv
-temprior evaluate    --linelist cases.csv --edges edges.csv
+temprior evaluate    --linelist cases.csv --edges edges.csv \
+                     --source-linelist other_cases.csv --source-edges other_edges.csv
 temprior uncertainty --edges edges.csv --k 5
 ```
 
@@ -115,7 +125,7 @@ Each ordered pair of cases becomes a candidate transmission with a signed onset 
 | `benchmark.py` | Algorithm 1 — candidate-infector benchmark construction |
 | `prior.py` | Learned temporal prior; locking protocol |
 | `evaluate.py` | Algorithm 2 — MRR / Top-*k* / NDCG evaluation |
-| `baselines.py` | Fair source-trained Gaussian / KDE / Gamma / Lognormal |
+| `baselines.py` | Source-trained Gaussian / KDE / Gamma / Lognormal, density-ratio and fixed-location comparators |
 | `uncertainty.py` | Label grading, edge expansion, top-*k* decision instability |
 
 ## What is here, and what is not
@@ -131,6 +141,8 @@ Leave-one-disease-out was used in the paper to evaluate cross-disease generaliza
 The bundled `default_prior()` approximates the published prior's *shape*; it is not the locked artifact behind the numbers above. To train and lock your own:
 
 ```python
+source_gaps = parent_gaps + nonparent_gaps
+labels = [1] * len(parent_gaps) + [0] * len(nonparent_gaps)
 prior = tp.TemporalPrior().fit(source_gaps, labels)
 prior.lock()                      # zero-shot protocol, enforced in code
 prior.save("prior.json")          # reload anywhere, no scikit-learn needed at inference

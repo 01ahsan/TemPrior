@@ -19,8 +19,8 @@ Set matching versions in `pyproject.toml`, `src/temprior/__init__.py`, and
 Commit and push main, then create the release tag:
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.2.0
+git push origin v0.2.0
 ```
 
 The production workflow checks the tag against the package version, builds and
@@ -30,7 +30,7 @@ creates a draft GitHub Release with both distributions attached.
 After publication, verify in a clean environment:
 
 ```bash
-python -m pip install temprior==0.1.0
+python -m pip install temprior==0.2.0
 temprior --help
 ```
 

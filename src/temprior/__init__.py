@@ -10,6 +10,8 @@ from .baselines import (
     KDEBaseline,
     GammaBaseline,
     LognormalBaseline,
+    DensityRatioBaseline,
+    FixedLocationBaseline,
     fit_baselines,
 )
 from .benchmark import RankTask, build_benchmark
@@ -22,7 +24,7 @@ from .uncertainty import (
 )
 from .data import default_prior, make_calibrated_prior, make_example_outbreak
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "FeatureSpec",
@@ -32,6 +34,8 @@ __all__ = [
     "KDEBaseline",
     "GammaBaseline",
     "LognormalBaseline",
+    "DensityRatioBaseline",
+    "FixedLocationBaseline",
     "fit_baselines",
     "RankTask",
     "build_benchmark",

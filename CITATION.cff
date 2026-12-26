@@ -4,8 +4,7 @@ title: "TemPrior: a transferable learned temporal prior for outbreak transmissio
 authors:
   - family-names: Karim
     given-names: Md Ahsan
-version: 0.1.0
-date-released: "2026-09-15"
+version: 0.2.0
 license: MIT
 repository-code: "https://github.com/01ahsan/TemPrior"
 url: "https://github.com/01ahsan/TemPrior"

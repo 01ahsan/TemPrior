@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0] - unreleased
+
+- **Fixed:** `temprior evaluate` fitted its baselines on the true links of the
+  outbreak being scored. Baselines are now fitted only on a separate source
+  outbreak (`--source-linelist`, `--source-edges`) and skipped otherwise.
+- Added `DensityRatioBaseline`, the information-matched comparator, and
+  `FixedLocationBaseline`, the fixed 20-day rule.
+- `evaluate` now reports the exact expectation under random tie-breaking,
+  E[1/R], instead of the reciprocal of the average rank. Scores change only for
+  tasks where the true parent is tied.
+- Corrected the baseline and prior descriptions on the demo page.
+
 ## [0.1.0] - 2026-09-15
 
 - Bundled analytic approximation and synthetic examples for demonstrations.

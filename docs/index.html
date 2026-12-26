@@ -255,7 +255,7 @@
   <div class="foot-in">
     <div>
       <div class="install"><code>pip install temprior</code><button class="copy" id="copyPip">copy</button></div>
-      <p class="cite" style="margin-top:14px">Method: <a href="https://arxiv.org/abs/2606.30842" target="_blank" rel="noopener">A Transferable Learned Temporal Prior for Transmission Reconstruction and Decision-Relevant Uncertainty in Real Outbreak Labels</a>. This demo uses an approximate prior; the published weights reproduce the paper's results.</p>
+      <p class="cite" style="margin-top:14px">Method: <a href="https://arxiv.org/abs/2606.30842" target="_blank" rel="noopener">A Transferable Learned Temporal Prior for Transmission Reconstruction and Decision-Relevant Uncertainty in Real Outbreak Labels</a>. This demo uses an approximate prior, not the locked model behind the paper's results.</p>
     </div>
     <p class="cite">Reference implementation of the method.<br>Open source under the MIT license.</p>
   </div>
@@ -428,7 +428,7 @@ function renderMetrics(){
   const box=document.getElementById('metrics'),cmp=document.getElementById('cmp');
   if(!m){box.innerHTML='<p class="hint" style="grid-column:1/-1">Add documented links to score ranking accuracy.</p>';cmp.textContent='';return;}
   box.innerHTML=[['MRR',m.mrr,1],['Top-1',m.t1,0],['Top-3',m.t3,0],['Top-5',m.t5,0]].map(([k,v,w])=>`<div class="metric ${w?'win':''}"><div class="v num">${v.toFixed(3)}</div><div class="k">${k}</div></div>`).join('');
-  if(g){const dm=m.mrr-g.mrr;cmp.innerHTML=`Across <b>${m.n}</b> documented link${m.n===1?'':'s'}. TemPrior MRR <b>${m.mrr.toFixed(3)}</b> vs. a Gaussian serial-interval baseline <b>${g.mrr.toFixed(3)}</b> — ${dm>=0?'+':''}${dm.toFixed(3)}. On a clean single-chain example the gap is small; TemPrior's edge widens across disease shift and in the 16–40&nbsp;day regime.`;}else{cmp.innerHTML=`Across <b>${m.n}</b> documented link${m.n===1?'':'s'}.`;}
+  if(g){const dm=m.mrr-g.mrr;cmp.innerHTML=`Across <b>${m.n}</b> documented link${m.n===1?'':'s'}. TemPrior MRR <b>${m.mrr.toFixed(3)}</b> vs. a Gaussian fitted to these same links <b>${g.mrr.toFixed(3)}</b> — ${dm>=0?'+':''}${dm.toFixed(3)}. The Gaussian has seen the answers here, so this is a reference point and not a fair test.`;}else{cmp.innerHTML=`Across <b>${m.n}</b> documented link${m.n===1?'':'s'}.`;}
 }
 function renderUncertainty(){
   const bk={strict:0,preferred:0,plausible:0,unresolved:0};
