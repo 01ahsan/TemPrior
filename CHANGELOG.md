@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.2.0] - unreleased
+## [0.2.0] - 2026-12-26
 
 - **Fixed:** `temprior evaluate` fitted its baselines on the true links of the
   outbreak being scored. Baselines are now fitted only on a separate source
